@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scoreboard</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --good: #16a34a;
+      --bad: #dc2626;
+      --panel: #f3f4f6;
+      --border: #d1d5db;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1600px;
+      padding: 32px;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.3s ease;
+    }
+
+    .wrap.shifted {
+      transform: translateX(-420px);
+    }
+
+    body.tablet-mode .wrap.shifted {
+      transform: translateX(-260px);
+    }
+
+    .corner-toolbar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      z-index: 30;
+    }
+
+    .label {
+      font-size: clamp(1.5rem, 3vw, 2.5rem);
+      color: var(--muted);
+      margin-bottom: 16px;
+      letter-spacing: 0.04em;
+    }
+
+    .score {
+      position: relative;
+      font-size: clamp(12rem, 36vw, 26rem);
+      font-weight: 700;
+      line-height: 0.92;
+      margin: 0;
+      user-select: none;
+      transform-origin: center;
+      will-change: transform, filter;
+    }
+
+    .score.bump-good {
+      animation: scoreBurstGood 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .score.bump-bad {
+      animation: scoreBurstBad 460ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes scoreBurstGood {
+      0% { transform: translateY(0) scale(1); }
+      25% { transform: translateY(-80px) scale(1.25); }
+      45% { transform: translateY(10px) scale(1.08); }
+      65% { transform: translateY(-30px) scale(1.12); }
+      85% { transform: translateY(4px) scale(1.04); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes scoreBurstBad {
+      0% { transform: translateX(0) scale(1); }
+      10% { transform: translateX(-22px) scale(1.1); }
+      20% { transform: translateX(22px) scale(1.1); }
+      30% { transform: translateX(-18px) scale(1.08); }
+      40% { transform: translateX(18px) scale(1.08); }
+      50% { transform: translateX(-14px) scale(1.06); }
+      60% { transform: translateX(14px) scale(1.06); }
+      70% { transform: translateX(-10px) scale(1.03); }
+      80% { transform: translateX(10px) scale(1.03); }
+      90% { transform: translateX(-5px) scale(1.01); }
+      100% { transform: translateX(0) scale(1); }
+    }
+
+    .status {
+      min-height: 0;
+      height: 0;
+      overflow: hidden;
+      margin: 0;
+      font-size: 0;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--fg);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    body.tablet-mode button {
+      padding: 14px 18px;
+      font-size: 1.2rem;
+    }
+
+    /* keep toolbar stable in tablet mode */
+    body.tablet-mode .corner-toolbar button {
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    .tablet-side {
+      display: none;
+      position: fixed;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      flex-direction: column;
+      gap: 18px;
+      z-index: 40;
+    }
+
+    body.tablet-mode .tablet-side {
+      display: flex;
+    }
+
+    .btn-circle {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.95);
+      border: 8px solid;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .btn-symbol {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 900;
+      font-size: 9.5rem;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .btn-plus .btn-symbol {
+      transform: translateY(-0.14em);
+    }
+
+    .btn-minus .btn-symbol {
+      transform: translateY(-0.16em);
+    }
+
+    .btn-plus {
+      color: var(--good);
+      border-color: var(--good);
+    }
+
+    body.tablet-mode .btn-plus {
+      color: #000;
+      border-color: #000;
+    }
+
+    .btn-minus {
+      color: var(--bad);
+      border-color: var(--bad);
+    }
+
+    body.tablet-mode .btn-minus {
+      color: #000;
+      border-color: #000;
+    }
+
+    body.tablet-mode .tablet-controls {
+      display: flex;
+    }
+
+    body.tablet-mode .control-item:not(.toggle-row) {
+      display: none;
+    }
+
+    .tablet-btn {
+      font-size: 8rem;
+      padding: 80px 140px;
+      border-radius: 28px;
+      min-width: 280px;
+      width: 40vw;
+      max-width: 420px;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    /* disable hover highlight for circle buttons */
+    .btn-circle:hover {
+      border-color: inherit;
+      background: rgba(255,255,255,0.95);
+    }
+
+    .controls-panel {
+      position: fixed;
+      top: 56px;
+      left: 16px;
+      display: none;
+      width: min(520px, calc(100vw - 32px));
+      text-align: left;
+      background: rgba(243, 244, 246, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      z-index: 35;
+    }
+
+    .controls-panel.open {
+      display: block;
+    }
+
+    .controls-panel h2 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      color: var(--fg);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .control-item {
+      display: grid;
+      gap: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .control-item label {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.98rem;
+      background: white;
+      color: var(--fg);
+    }
+
+    .switch {
+      appearance: none;
+      width: 64px;
+      height: 36px;
+      background: #d1d5db;
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .switch::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 28px;
+      height: 28px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    .switch:checked {
+      background: var(--accent);
+    }
+
+    .switch:checked::after {
+      transform: translateX(28px);
+    }
+
+    .smartboard-toggle {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: rgba(255,255,255,0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 50;
+    }
+
+    .smartboard-toggle label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--fg);
+    }
+
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    
+
+    .chart-panel {
+      position: fixed;
+      right: 16px;
+      top: 16px;
+      width: min(800px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      display: none;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    /* tablet / smartboard layout for chart */
+    body.tablet-mode .chart-panel {
+      /* place next to +/- buttons on the right */
+      right: 260px; /* 220px button + gaps */
+      left: auto;
+      width: 520px;
+      top: 50%;
+      transform: translateY(-50%);
+      max-height: 75vh;
+    }
+
+    .chart-panel.open {
+      display: block;
+    }
+
+    .chart-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      color: var(--fg);
+    }
+
+    .chart-subtitle {
+      margin: 0 0 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #fff;
+      border-radius: 10px;
+    }
+
+    .chart-empty {
+      color: var(--muted);
+      font-size: 0.95rem;
+      padding: 8px 0 4px;
+    }
+
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(17, 24, 39, 0.24);
+      z-index: 60;
+      padding: 20px;
+    }
+
+    .confirm-overlay.open {
+      display: flex;
+    }
+
+    .confirm-dialog {
+      width: min(420px, 100%);
+      background: rgba(255, 255, 255, 0.99);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.16);
+      text-align: left;
+    }
+
+    .confirm-title {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      color: var(--fg);
+    }
+
+    .confirm-text {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .confirm-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .button-danger {
+      border-color: #fca5a5;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .fx-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      overflow: hidden;
+    }
+
+    .impact-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(12vw, 120px);
+      aspect-ratio: 1;
+      border-radius: 999px;
+      border: 8px solid transparent;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.2);
+    }
+
+    .impact-ring.good.show {
+      border-color: rgba(22, 163, 74, 0.95);
+      animation: ringBoom 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .impact-ring.bad.show {
+      border-color: rgba(220, 38, 38, 0.95);
+      animation: ringBoom 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes ringBoom {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.2);
+      }
+      20% {
+        opacity: 0.95;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(2.2);
+      }
+    }
+
+    .score-fx {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.7);
+      font-size: clamp(2.4rem, 5vw, 4.4rem);
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 12;
+      text-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      will-change: transform, opacity;
+    }
+
+    .score-fx.good {
+      color: var(--good);
+    }
+
+    .score-fx.bad {
+      color: var(--bad);
+    }
+
+    .score-fx.show.good {
+      animation: textLaunchGood 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .score-fx.show.bad {
+      animation: textLaunchBad 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes textLaunchGood {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 10%) scale(0.7);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -2%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -16%) scale(0.9);
+      }
+    }
+
+    @keyframes textLaunchBad {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -12%) scale(0.7);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -2%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, 8%) scale(0.9);
+      }
+    }
+
+    .flash-good {
+      animation: flashGood 650ms ease-out;
+    }
+
+    .flash-bad {
+      animation: flashBad 650ms ease-out;
+    }
+
+    @keyframes flashGood {
+      0% { background: var(--bg); }
+      20% { background: #4ade80; }
+      60% { background: #4ade80; }
+      100% { background: var(--bg); }
+    }
+
+    @keyframes flashBad {
+      0% { background: var(--bg); }
+      20% { background: #f87171; }
+      60% { background: #f87171; }
+      100% { background: var(--bg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="corner-toolbar">
+        <button type="button" onclick="toggleFullscreen()">Vollbild</button>
+    <button type="button" onclick="undoLastAction()">Rückgängig</button>
+    <button type="button" onclick="restartGame()">Neustart</button>
+    <button id="toggleCommandsBtn" type="button">Tastenbelegungen</button>
+    <button id="toggleEffectsBtn" type="button">Effekte</button>
+    <button type="button" onclick="toggleChart()">Spielverlauf</button>
+
+    <div id="controlsPanel" class="controls-panel">
+      <h2>Tastenbelegungen</h2>
+      <div class="controls-grid">
+        <div class="control-item toggle-row">
+          <label for="tabletModeToggle">Smartboard-Nutzung</label>
+          <input id="tabletModeToggle" class="switch" type="checkbox" />
+        </div>
+        <div class="control-item">
+          <label for="keyAdd">Taste für +1 Punkt</label>
+          <input id="keyAdd" type="text" maxlength="20" value="ArrowUp" />
+        </div>
+        <div class="control-item">
+          <label for="keySubtract">Taste für -1 Punkt</label>
+          <input id="keySubtract" type="text" maxlength="20" value="ArrowDown" />
+        </div>
+        <div class="control-item">
+          <label for="keyReset">Taste für Neustart</label>
+          <input id="keyReset" type="text" maxlength="20" value="r" />
+        </div>
+        <div class="control-item">
+          <label for="keyUndo">Taste für Rückgängig</label>
+          <input id="keyUndo" type="text" maxlength="20" value="z" />
+        </div>
+        <div class="control-item">
+          <label for="keyFullscreen">Taste für Vollbild</label>
+          <input id="keyFullscreen" type="text" maxlength="20" value="f" />
+        </div>
+      </div>
+
+      <div class="panel-actions">
+        <button type="button" onclick="saveKeyBindings()">Speichern</button>
+        <button type="button" onclick="closeCommands()">Abbrechen</button>
+      </div>
+        
+      </div>
+    </div>
+  </div>
+
+  <div id="effectsPanel" class="controls-panel">
+      <h2>Effekte</h2>
+      <div class="controls-grid">
+        <div class="control-item toggle-row">
+          <label for="effectsToggle">Zahlen bei Punktewechsel</label>
+          <input id="effectsToggle" class="switch" type="checkbox" />
+        </div>
+        <div class="control-item toggle-row">
+          <label for="bgEffectsToggle">Hintergrund bei Punktewechsel</label>
+          <input id="bgEffectsToggle" class="switch" type="checkbox" />
+        </div>
+      </div>
+    </div>
+      </div>
+    </div>
+
+  <div id="chartPanel" class="chart-panel">
+    <div class="panel-actions" style="justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div>
+        <h2 class="chart-title" style="margin-bottom: 4px;">Spielverlauf</h2>
+        
+      </div>
+      <button type="button" onclick="closeChart()">Schließen</button>
+    </div>
+    <div id="chartContent"></div>
+  </div>
+
+  <div id="restartConfirm" class="confirm-overlay" aria-hidden="true">
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle" class="confirm-title">Neustart bestätigen</h2>
+      <p class="confirm-text">Bist du sicher, Maestro?</p>
+      <div class="confirm-actions">
+        <button type="button" class="button-danger" onclick="confirmRestartGame()">Bestätigen</button>
+        <button type="button" onclick="closeRestartConfirm()">Zurück</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fx-layer" aria-hidden="true">
+    <div id="impactRing" class="impact-ring"></div>
+    <div id="scoreFx" class="score-fx"></div>
+  </div>
+
+  <div class="tablet-side">
+    <button class="btn-circle btn-plus" onclick="addPoint()"><span class="btn-symbol">+</span></button>
+    <button class="btn-circle btn-minus" onclick="subtractPoint()"><span class="btn-symbol">−</span></button>
+  </div>
+
+  <div class="smartboard-toggle">
+    <label for="tabletToggleCorner">
+      <span>Smartboard-Nutzung</span>
+      <input id="tabletToggleCorner" class="switch" type="checkbox" />
+    </label>
+  </div>
+
+  <div class="wrap">
+    <div class="label">7f – Punktestand</div>
+    <div id="score" class="score">0</div>
+    <div id="status" class="status"></div>
+  </div>
+
+      <script>
+    let score = 0;
+    const history = [];
+    let playHistory = [0];
+
+    const scoreEl = document.getElementById('score');
+    const chartPanel = document.getElementById('chartPanel');
+    const chartContent = document.getElementById('chartContent');
+    const controlsPanel = document.getElementById('controlsPanel');
+    const toggleCommandsBtn = document.getElementById('toggleCommandsBtn');
+    const toggleEffectsBtn = document.getElementById('toggleEffectsBtn');
+    const effectsPanel = document.getElementById('effectsPanel');
+    const effectsToggle = document.getElementById('effectsToggle');
+    const bgEffectsToggle = document.getElementById('bgEffectsToggle');
+    const restartConfirmEl = document.getElementById('restartConfirm');
+    const tabletCheckbox = document.getElementById('tabletModeToggle');
+    const tabletCorner = document.getElementById('tabletToggleCorner');
+    const wrapEl = document.querySelector('.wrap');
+
+    let effectsEnabled = false;
+    let bgEffectsEnabled = false;
+
+    const keyBindings = {
+      add: 'ArrowUp', subtract: 'ArrowDown', reset: 'r', undo: 'z', fullscreen: 'f'
+    };
+
+    function renderScore(type=null) {
+      scoreEl.textContent = score;
+
+      // always reset animation state
+      scoreEl.classList.remove('bump-good','bump-bad');
+      void scoreEl.offsetWidth;
+
+      // only apply effects if enabled
+      if (!effectsEnabled) return;
+
+      if(type==='good') scoreEl.classList.add('bump-good');
+      if(type==='bad') scoreEl.classList.add('bump-bad');
+    }
+    function addPoint() {
+      history.push(score);
+      score++;
+      playHistory.push(score);
+      renderScore('good');
+
+      if (bgEffectsEnabled) {
+        document.body.classList.remove('flash-good', 'flash-bad');
+        void document.body.offsetWidth;
+        document.body.classList.add('flash-good');
+      }
+
+      if (chartPanel.classList.contains('open')) renderChart();
+    }
+    function subtractPoint() {
+      history.push(score);
+      score--;
+      playHistory.push(score);
+      renderScore('bad');
+
+      if (bgEffectsEnabled) {
+        document.body.classList.remove('flash-good', 'flash-bad');
+        void document.body.offsetWidth;
+        document.body.classList.add('flash-bad');
+      }
+
+      if (chartPanel.classList.contains('open')) renderChart();
+    }
+    function undoLastAction() { if(history.length){ score = history.pop(); if(playHistory.length>1) playHistory.pop(); renderScore(); if (chartPanel.classList.contains('open')) renderChart(); }}
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+
+    function getEvenRange(minValue, maxValue, minimumSpan) {
+      let rangeMin = Math.floor(minValue / 2) * 2;
+      let rangeMax = Math.ceil(maxValue / 2) * 2;
+      if (rangeMin === rangeMax) rangeMax = rangeMin + 2;
+      while ((rangeMax - rangeMin) < minimumSpan) {
+        rangeMin -= 2;
+        rangeMax += 2;
+      }
+      return { min: rangeMin, max: rangeMax };
+    }
+
+    function renderChart() {
+      if (!chartContent) return;
+
+      if (playHistory.length <= 1) {
+        chartContent.innerHTML = '<div class="chart-empty">Noch keine Einträge im Spielverlauf.</div>';
+        return;
+      }
+
+      const width = 460;
+      const height = 380;
+      const margin = { top: 20, right: 24, bottom: 48, left: 68 };
+      const innerWidth = width - margin.left - margin.right;
+      const innerHeight = height - margin.top - margin.bottom;
+
+      const gameNumbers = playHistory.map((_, index) => index);
+      const scores = [...playHistory];
+
+      const maxGameNumber = Math.max(...gameNumbers);
+      const gameMax = Math.max(10, Math.ceil(maxGameNumber / 10) * 10);
+      const gameMin = 0;
+
+      const minScore = Math.min(...scores);
+      const maxScore = Math.max(...scores);
+      const scoreRange = getEvenRange(minScore, maxScore, 20);
+      const scoreMin = Math.min(-10, scoreRange.min);
+      const scoreMax = Math.max(10, scoreRange.max);
+
+      const xScale = (gameNumber) => margin.left + ((gameNumber - gameMin) / Math.max(1, gameMax - gameMin)) * innerWidth;
+      const yScale = (scoreValue) => height - margin.bottom - ((scoreValue - scoreMin) / Math.max(1, scoreMax - scoreMin)) * innerHeight;
+
+      const desiredXTicks = 10;
+      const xRange = Math.max(1, gameMax - gameMin);
+      let xStep = Math.ceil(xRange / desiredXTicks);
+      if (xStep % 2 !== 0) xStep += 1;
+      const xTicks = [];
+      for (let tick = gameMin; tick <= gameMax; tick += xStep) {
+        xTicks.push(tick);
+      }
+
+      const desiredYTicks = 10;
+      const yRange = Math.max(1, scoreMax - scoreMin);
+      let yStep = Math.ceil(yRange / desiredYTicks);
+      if (yStep % 2 !== 0) yStep += 1;
+      const yTicks = [];
+      const startY = Math.ceil(scoreMin / yStep) * yStep;
+      const endY = Math.floor(scoreMax / yStep) * yStep;
+      for (let v = startY; v <= endY; v += yStep) {
+        if (v % 2 === 0) yTicks.push(v);
+      }
+
+      const points = playHistory.map((value, index) => `${xScale(index).toFixed(1)},${yScale(value).toFixed(1)}`).join(' ');
+      const pointRadius = playHistory.length >= 60 ? 2.5 : 4.5;
+
+      chartContent.innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Spielverlauf im Koordinatensystem">
+          <rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"></rect>
+
+          ${xTicks.map((tick) => `
+            <text x="${xScale(tick)}" y="${height - margin.bottom + 14}" text-anchor="middle" font-size="11" fill="#6b7280">${tick}</text>
+          `).join('')}
+
+          ${yTicks.map((tick) => `
+            <line x1="${margin.left}" y1="${yScale(tick)}" x2="${width - margin.right}" y2="${yScale(tick)}" stroke="#f1f5f9" stroke-width="1"></line>
+            <text x="${margin.left - 10}" y="${yScale(tick) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${tick}</text>
+          `).join('')}
+
+          <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}" stroke="#111827" stroke-width="1.5"></line>
+          <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="#111827" stroke-width="1" opacity="0.4"></line>
+
+          <polyline points="${points}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+
+          ${playHistory.map((value, index) => `
+            <circle cx="${xScale(index)}" cy="${yScale(value)}" r="${pointRadius}" fill="#2563eb"></circle>
+          `).join('')}
+
+          <text x="${width / 2}" y="${height - 2}" text-anchor="middle" font-size="12" fill="#111827">Spielnummer</text>
+          <text x="18" y="${height / 2}" text-anchor="middle" font-size="12" fill="#111827" transform="rotate(-90 18 ${height / 2})">Punktestand</text>
+        </svg>
+      `;
+    }
+
+    function toggleChart() {
+      const willOpen = !chartPanel.classList.contains('open');
+      chartPanel.classList.toggle('open');
+      wrapEl.classList.toggle('shifted', willOpen);
+      if (willOpen) {
+        renderChart();
+      }
+    }
+    function closeChart() {
+      chartPanel.classList.remove('open');
+      wrapEl.classList.remove('shifted');
+    }
+
+    function restartGame() { restartConfirmEl.classList.add('open'); }
+    function closeRestartConfirm(){ restartConfirmEl.classList.remove('open'); }
+    function confirmRestartGame(){
+      score=0;
+      history.length=0;
+      playHistory=[0];
+      renderScore();
+      if (chartPanel.classList.contains('open')) renderChart();
+      chartPanel.classList.remove('open');
+      wrapEl.classList.remove('shifted');
+      closeRestartConfirm();
+    }
+
+    function positionPanel(panel, button) {
+      const rect = button.getBoundingClientRect();
+      const panelWidth = Math.min(520, window.innerWidth - 32);
+      let left = rect.left;
+      const maxLeft = window.innerWidth - panelWidth - 16;
+      if (left > maxLeft) left = maxLeft;
+      if (left < 16) left = 16;
+      panel.style.left = `${left}px`;
+      panel.style.top = `${rect.bottom + 8}px`;
+    }
+
+    function positionControlsPanel() {
+      positionPanel(controlsPanel, toggleCommandsBtn);
+    }
+
+    function positionEffectsPanel() {
+      positionPanel(effectsPanel, toggleEffectsBtn);
+    }
+
+    function toggleCommands(){
+      const willOpen = !controlsPanel.classList.contains('open');
+      if (willOpen) {
+        positionControlsPanel();
+      }
+      controlsPanel.classList.toggle('open');
+    }
+    function closeCommands(){ controlsPanel.classList.remove('open'); }
+    function saveKeyBindings(){ closeCommands(); }
+
+    function toggleEffects(){
+      const willOpen = !effectsPanel.classList.contains('open');
+      if (willOpen) {
+        effectsToggle.checked = effectsEnabled;
+        positionEffectsPanel();
+      }
+      effectsPanel.classList.toggle('open');
+    }
+
+    function closeEffects(){
+      effectsPanel.classList.remove('open');
+    }
+
+    
+
+    function setTabletMode(enabled){ document.body.classList.toggle('tablet-mode', enabled); if(tabletCheckbox) tabletCheckbox.checked=enabled; if(tabletCorner) tabletCorner.checked=enabled; }
+
+    if(tabletCheckbox){ tabletCheckbox.addEventListener('change', e=>setTabletMode(e.target.checked)); }
+    if(effectsToggle){ effectsToggle.addEventListener('change', e => { effectsEnabled = e.target.checked; }); }
+    if(bgEffectsToggle){ bgEffectsToggle.addEventListener('change', e => { bgEffectsEnabled = e.target.checked; }); }
+    if(tabletCorner){ tabletCorner.addEventListener('change', e=>setTabletMode(e.target.checked)); }
+    toggleCommandsBtn.addEventListener('click', toggleCommands);
+    toggleEffectsBtn.addEventListener('click', toggleEffects);
+    window.addEventListener('resize', () => {
+      if (controlsPanel.classList.contains('open')) {
+        positionControlsPanel();
+      }
+      if (effectsPanel.classList.contains('open')) {
+        positionEffectsPanel();
+      }
+    });
+
+    document.addEventListener('keydown', (e)=>{
+      const k=e.key;
+      if(k===keyBindings.add) addPoint();
+      else if(k===keyBindings.subtract) subtractPoint();
+      else if(k===keyBindings.undo) undoLastAction();
+      else if(k===keyBindings.reset) restartGame();
+      else if(k===keyBindings.fullscreen) toggleFullscreen();
+    });
+
+    renderScore();
+  </script>
+</body>
+</html>
